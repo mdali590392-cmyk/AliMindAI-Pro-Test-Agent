@@ -1,0 +1,88 @@
+name: Test Agent (every 2 hours)
+on:
+  schedule:
+    - cron: "0 */2 * * *"      # every 2 hours, all day
+  workflow_dispatch:
+    inputs:
+      per_run: { description: "how many questions in this run (default 85)", required: false, default: "" }
+      whole_bank: { description: "type 1 to run the whole fixed question bank once", required: false, default: "" }
+permissions: { contents: write }
+concurrency: test-agent
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check the secrets (never printed)
+        id: chk
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          PRIV: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          API: ${{ secrets.API_URL }}
+        run: |
+          [ -n "$API" ] || { echo "::error::The secret API_URL is missing"; exit 1; }
+          [ -n "$ADMIN_KEY" ] || { echo "::error::The secret ADMIN_KEY is missing (Settings > Secrets and variables > Actions)"; exit 1; }
+          echo "priv=$([ -n "$PRIV" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - name: Get the app file (stays on this runner, never published)
+        if: steps.chk.outputs.priv == 'yes'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.PRIVATE_REPO }}
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          ref: main
+          path: priv
+          sparse-checkout: testlab/app
+          persist-credentials: false
+      - name: Install the browser
+        if: steps.chk.outputs.priv == 'yes'
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Tap every button of the app
+        if: steps.chk.outputs.priv == 'yes'
+        continue-on-error: true
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          API_URL: ${{ secrets.API_URL }}
+          APP: priv/testlab/app/index.html
+          OUT: out
+          MAX_MS: "240000"
+          MAX: "400"
+        run: node autotest/buttons.mjs
+      - name: Ask the questions (slowly, one by one)
+        continue-on-error: true
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          API_URL: ${{ secrets.API_URL }}
+          HIDE_WORDS: ${{ secrets.HIDE_WORDS }}
+          LEAK_EXTRA: ${{ secrets.LEAK_EXTRA }}
+          PER_RUN: ${{ inputs.per_run || vars.PER_RUN || '85' }}
+          ALL: ${{ inputs.whole_bank }}
+          CONCURRENCY: "1"
+          OUT: out
+        run: node autotest/run.mjs
+      - name: Keep the reports in the PRIVATE repo (never in this public one)
+        if: always() && steps.chk.outputs.priv == 'yes'
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          REPO: ${{ secrets.PRIVATE_REPO }}
+        run: |
+          [ -d out ] || exit 0
+          git clone -q --depth 1 --branch autotest-reports "https://x-access-token:${TOKEN}@github.com/${REPO}.git" rep 2>/dev/null || { echo "report branch not found in the private repo"; exit 0; }
+          mkdir -p rep/reports && cp out/* rep/reports/
+          find rep/reports -type f -mtime +14 -delete
+          cd rep && git config user.name "test-agent" && git config user.email "test-agent@users.noreply.github.com"
+          git add -A reports && git commit -q -m "test-agent report $(date -u +%F-%H)" && git push -q origin autotest-reports >/dev/null 2>&1 && echo "reports saved"
+      - name: Heartbeat (GitHub switches off schedules in quiet public repos after 60 days)
+        if: always()
+        continue-on-error: true
+        run: |
+          last=$(git log -1 --format=%ct); now=$(date +%s)
+          if [ $((now-last)) -gt 1728000 ]; then
+            git config user.name "test-agent"; git config user.email "test-agent@users.noreply.github.com"
+            date -u > heartbeat.txt; git add heartbeat.txt; git commit -q -m "heartbeat"; git push -q origin HEAD
+          fi

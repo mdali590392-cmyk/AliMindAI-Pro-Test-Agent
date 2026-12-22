@@ -1,0 +1,13 @@
+import assert from "node:assert";
+import { generate } from "../autotest/gen.mjs";
+import { grade } from "../autotest/run.mjs";
+const a = generate(5, 32), b = generate(6, 32);
+assert.equal(a.length, 32); assert.notDeepEqual(a.map((x) => x.q), b.map((x) => x.q), "different seed = different questions");
+assert.deepEqual(generate(5, 32).map((x) => x.q), a.map((x) => x.q), "same seed = same questions");
+assert.equal(new Set(a.map((x) => x.id)).size, 32, "unique ids");
+for (const t of a.filter((x) => x.cat === "gen-math" || x.cat === "gen-logic")) assert.equal(grade(t, "Jawab: " + t.any[0]).ok, true, t.q);
+for (const t of a.filter((x) => x.cat === "gen-math")) assert.equal(grade(t, "Jawab: 7").ok, false, "wrong math answer fails");
+const mem = a.find((x) => x.cat === "gen-memory"); assert.equal(grade(mem, mem.all.join(" ") + " " + mem.any[0]).ok, true);
+const bl = a.find((x) => x.bullets); const n = bl.bullets; assert.equal(grade(bl, Array.from({ length: n }, (_, i) => "- p" + i).join("\n")).ok, true);
+const code = a.find((x) => x.cat === "gen-code"); assert.equal(grade(code, "```html\n<html>" + "x".repeat(1600) + "</html>\n```").ok, true); assert.equal(grade(code, "```html\n<html>" + "x".repeat(1600)).ok, false, "cut-off code fails");
+console.log("gen tests ok");
