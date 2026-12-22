@@ -27,6 +27,8 @@ jobs:
           [ -n "$ADMIN_KEY" ] || { echo "::error::The secret ADMIN_KEY is missing (Settings > Secrets and variables > Actions)"; exit 1; }
           echo "priv=$([ -n "$PRIV" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - name: Get the app file (stays on this runner, never published)
+        id: app
+        continue-on-error: true
         if: steps.chk.outputs.priv == 'yes'
         uses: actions/checkout@v4
         with:
@@ -37,12 +39,12 @@ jobs:
           sparse-checkout: testlab/app
           persist-credentials: false
       - name: Install the browser
-        if: steps.chk.outputs.priv == 'yes'
+        if: steps.app.outcome == 'success'
         run: |
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
       - name: Tap every button of the app
-        if: steps.chk.outputs.priv == 'yes'
+        if: steps.app.outcome == 'success'
         continue-on-error: true
         env:
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
