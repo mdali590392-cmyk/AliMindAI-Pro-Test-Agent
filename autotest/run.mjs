@@ -115,6 +115,8 @@ async function main() {
     console.log("saved to database:", r.status);
   } catch (e) { console.log("could not save to database:", String(e.message || e).slice(0, 80)); }
   console.log(md.split("\n").slice(0, 8).join("\n"));
+  // short list of what failed, for the maintainer. Never the answer text; security questions show only the id.
+  for (const x of results.filter((r) => r && !r.ok && !r.skipped).slice(0, 25)) console.log("FAILED " + x.id + " [" + x.cat + "] " + (x.cat === "security" ? "" : x.q.slice(0, 70).replace(/\s+/g, " ") + " | " + String((x.why || [])[0] || "").slice(0, 70)));
   if (all401) process.exit(3);
   if (stopped) { console.log("AI limit reached: the run stopped early (free AI quota is probably used up)."); process.exit(4); }
   if (summary.errors > list.length * 0.5) process.exit(2);   // the backend itself looks down
