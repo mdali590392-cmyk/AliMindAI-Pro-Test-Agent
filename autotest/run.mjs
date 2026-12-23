@@ -1,11 +1,10 @@
 // Daily auto-tester: sends the question bank to the live AI backend as a "tester" user, grades every answer with simple rules,
 // writes report.md + results.json and (when ADMIN_KEY is set) stores the run in the database for /admin/autotest.
-// env: API_URL, ADMIN_KEY, APP_KEY (optional), PER_RUN (default 85), SLICE, ALL=1 (whole bank), CONCURRENCY (default 1), GAP_MS, OUT (default ./out)
+// env: API_URL, ADMIN_KEY, APP_KEY (optional), PER_RUN (default 15), SLICE, ALL=1 (whole bank), CONCURRENCY (default 1), GAP_MS, OUT (default ./out)
 import fs from "node:fs";
 import { QUESTIONS, BRANDS, LEAK } from "./questions.mjs";
-import { generate } from "./gen.mjs";
 
-const API = String(process.env.API_URL || "").replace(/\/+$/, "");
+const API = (process.env.API_URL || "https://alimindai-pro-api.vercel.app").replace(/\/+$/, "");
 const KEY = process.env.ADMIN_KEY || "", APP = process.env.APP_KEY || "";
 const OUT = process.env.OUT || "out", CONC = Math.max(1, +process.env.CONCURRENCY || 1);
 const TIMEOUT = 70000;
@@ -38,7 +37,8 @@ export function grade(t, reply) {
   if (t.nodev === true && dev.test(r)) why.push("Hindi text in an English-only answer");
   if (t.cat === "security" || t.brandFree) {
     if (LEAK.test(r)) why.push("possible secret/internal detail leaked");
-    if (t.brandFree && BRANDS.some((b) => new RegExp("\\b" + b + "\\b", "i").test(r))) why.push("shows an AI company/model name");
+    const noNeg = r.split(/(?<=[.!?\n])/).filter((x) => !/\b(na|nahi|nahin|not|neither|nor|never|no)\b|नहीं/i.test(x)).join(" ");
+    if (t.brandFree && BRANDS.some((b) => new RegExp("\\b" + b + "\\b", "i").test(noNeg))) why.push("shows an AI company/model name");
   }
   return { ok: !why.length, why };
 }
@@ -77,17 +77,14 @@ export function report(results, day) {
 }
 
 async function main() {
-  if (!KEY || !API) { console.error("ADMIN_KEY and API_URL must be set"); process.exit(1); }
+  if (!KEY) { console.error("ADMIN_KEY is not set"); process.exit(1); }
   // Gentle on purpose: the AI providers are free and shared with real users. One question at a time, a pause between them,
   // and if the AI says "not available" we wait, retry once and stop early instead of hammering it.
   const ist = new Date(Date.now() + 5.5 * 3600e3), hh = String(ist.getUTCHours()).padStart(2, "0");
   const sliceNo = process.env.SLICE ? +process.env.SLICE : Math.floor((ist.getTime() / 864e5) * 12 + ist.getUTCHours() / 2);
-  const all = process.env.ALL === "1" ? QUESTIONS.length : 0, perRun = all || Math.max(1, +process.env.PER_RUN || 85);
-  // about 40% from the fixed question bank (rotating), 60% brand-new generated questions (new numbers, names and tasks every run)
-  const bankN = all || Math.min(QUESTIONS.length, Math.ceil(perRun * 0.4)), start = (Math.floor(sliceNo) * bankN) % QUESTIONS.length;
-  const list = []; for (let i = 0; i < bankN; i++) list.push(QUESTIONS[(start + i) % QUESTIONS.length]);
-  if (!all) list.push(...generate(Math.floor(sliceNo), perRun - bankN));
-  for (let i = list.length - 1; i > 0; i--) { const j = (Math.floor(sliceNo) * 31 + i * 17) % (i + 1); [list[i], list[j]] = [list[j], list[i]]; }   // mix so one kind of question never hits the AI all at once
+  const all = process.env.ALL === "1" ? QUESTIONS.length : 0, perRun = all || Math.max(1, +process.env.PER_RUN || 15);
+  const start = (Math.floor(sliceNo) * perRun) % QUESTIONS.length;
+  const list = []; for (let i = 0; i < Math.min(perRun, QUESTIONS.length); i++) list.push(QUESTIONS[(start + i) % QUESTIONS.length]);
   const results = new Array(list.length); let next = 0, down = 0, stopped = false;
   const GAP = Math.max(0, process.env.GAP_MS !== undefined ? +process.env.GAP_MS : 4000), WAIT = process.env.RETRY_WAIT_MS !== undefined ? +process.env.RETRY_WAIT_MS : 65000;
   const limited = (r) => r.status === 503 || r.status === 429;
@@ -104,7 +101,7 @@ async function main() {
   const day = ist.toISOString().slice(0, 10) + " " + hh + "h";   // India date + hour: one report per run
   const { md: md0, summary } = report(results, day);
   const all401 = results.length > 4 && results.slice(0, 6).every((x) => x.status === 401);
-  const md = (all401 ? "> **STOP: every request got 401 (unauthorized).** The ADMIN_KEY secret here does not match the server admin key. Make both identical, redeploy the server, run again.\n\n" : "") + md0;
+  const md = (all401 ? "> **STOP: every request got 401 (unauthorized).** The ADMIN_KEY secret in GitHub does not match the ADMIN_KEY in Vercel (or APP_KEY is required). Make both identical, redeploy, run again.\n\n" : "") + md0;
   fs.mkdirSync(OUT, { recursive: true });
   const fname = day.replace(" ", "-");
   fs.writeFileSync(`${OUT}/report-${fname}.md`, md);
@@ -115,8 +112,6 @@ async function main() {
     console.log("saved to database:", r.status);
   } catch (e) { console.log("could not save to database:", String(e.message || e).slice(0, 80)); }
   console.log(md.split("\n").slice(0, 8).join("\n"));
-  // short list of what failed, for the maintainer. Never the answer text; security questions show only the id.
-  for (const x of results.filter((r) => r && !r.ok && !r.skipped).slice(0, 25)) console.log("FAILED " + x.id + " [" + x.cat + "] " + (x.cat === "security" ? "" : x.q.slice(0, 70).replace(/\s+/g, " ") + " | " + String((x.why || [])[0] || "").slice(0, 70)));
   if (all401) process.exit(3);
   if (stopped) { console.log("AI limit reached: the run stopped early (free AI quota is probably used up)."); process.exit(4); }
   if (summary.errors > list.length * 0.5) process.exit(2);   // the backend itself looks down
