@@ -27,6 +27,7 @@ jobs:
           [ -n "$ADMIN_KEY" ] || { echo "::error::The secret ADMIN_KEY is missing (Settings > Secrets and variables > Actions)"; exit 1; }
           echo "priv=$([ -n "$PRIV" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - name: Check the access to the private repo (prints only yes/no and a number)
+        id: diag
         if: steps.chk.outputs.priv == 'yes'
         continue-on-error: true
         env:
@@ -42,6 +43,8 @@ jobs:
           echo "token works for login (HTTP $u): $(node -e 'try{console.log(require("/tmp/u.json").login||"?")}catch(e){console.log("?")}')"
           curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/user/repos?per_page=100&affiliation=owner" > /tmp/l.json
           REPO="$REPO" node -e 'try{const l=require("/tmp/l.json");if(!Array.isArray(l)){console.log("repo list not readable");process.exit()}const me=(process.env.REPO||"").toLowerCase();console.log("repos this token can see:",l.length,"| private ones:",l.filter(x=>x.private).length,"| secret PRIVATE_REPO is one of them:",l.some(x=>x.full_name.toLowerCase()===me),"| a repo named like alimindai-pro-api is visible:",l.some(x=>/^alimindai-pro-api$/i.test(x.name)))}catch(e){console.log("repo list error")}'
+          # use the repo's CURRENT official name (a renamed repo breaks git over the old name); the name is masked in the log
+          if [ "$code" = "200" ]; then n=$(node -e 'console.log(require("/tmp/r.json").full_name)'); echo "::add-mask::$n"; echo "name=$n" >> "$GITHUB_OUTPUT"; echo "secret is the official name: $([ "$(echo "$n" | tr A-Z a-z)" = "$(echo "$REPO" | tr A-Z a-z)" ] && [ "$n" = "$REPO" ] && echo yes || echo NO-renamed-or-different-case)"; fi
           true
       - name: Get the app file (stays on this runner, never published)
         id: app
@@ -49,7 +52,7 @@ jobs:
         if: steps.chk.outputs.priv == 'yes'
         uses: actions/checkout@v4
         with:
-          repository: ${{ secrets.PRIVATE_REPO }}
+          repository: ${{ steps.diag.outputs.name || secrets.PRIVATE_REPO }}
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           ref: main
           path: priv
@@ -88,7 +91,7 @@ jobs:
         continue-on-error: true
         env:
           TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-          REPO: ${{ secrets.PRIVATE_REPO }}
+          REPO: ${{ steps.diag.outputs.name || secrets.PRIVATE_REPO }}
         run: |
           [ -d out ] || exit 0
           git clone -q --depth 1 --branch autotest-reports "https://x-access-token:${TOKEN}@github.com/${REPO}.git" rep 2>/dev/null || { echo "report branch not found in the private repo"; exit 0; }
