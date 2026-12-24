@@ -37,6 +37,11 @@ jobs:
           echo "repo lookup HTTP status: $code"
           echo "secret PRIVATE_REPO has the form owner/name: $(echo "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' && echo yes || echo NO)"
           [ "$code" = "200" ] && node -e 'const r=require("/tmp/r.json");console.log("token can read:",!!(r.permissions&&r.permissions.pull),"| can write:",!!(r.permissions&&r.permissions.push),"| repo is private:",r.private)'
+          echo "token kind: $(case "$TOKEN" in github_pat_*) echo fine-grained;; ghp_*) echo classic;; *) echo unknown;; esac)"
+          u=$(curl -s -o /tmp/u.json -w "%{http_code}" -H "Authorization: Bearer $TOKEN" https://api.github.com/user)
+          echo "token works for login (HTTP $u): $(node -e 'try{console.log(require("/tmp/u.json").login||"?")}catch(e){console.log("?")}')"
+          curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/user/repos?per_page=100&affiliation=owner" > /tmp/l.json
+          REPO="$REPO" node -e 'try{const l=require("/tmp/l.json");if(!Array.isArray(l)){console.log("repo list not readable");process.exit()}const me=(process.env.REPO||"").toLowerCase();console.log("repos this token can see:",l.length,"| private ones:",l.filter(x=>x.private).length,"| secret PRIVATE_REPO is one of them:",l.some(x=>x.full_name.toLowerCase()===me),"| a repo named like alimindai-pro-api is visible:",l.some(x=>/^alimindai-pro-api$/i.test(x.name)))}catch(e){console.log("repo list error")}'
           true
       - name: Get the app file (stays on this runner, never published)
         id: app
