@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       per_run: { description: "how many questions in this run (default 85)", required: false, default: "" }
+      only: { description: "run only these (a category like knowledge, or ids like T001,T002)", required: false, default: "" }
       whole_bank: { description: "type 1 to run the whole fixed question bank once", required: false, default: "" }
 permissions: { contents: write }
 concurrency: test-agent
@@ -43,6 +44,7 @@ jobs:
           echo "token works for login (HTTP $u): $(node -e 'try{console.log(require("/tmp/u.json").login||"?")}catch(e){console.log("?")}')"
           curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/user/repos?per_page=100&affiliation=owner" > /tmp/l.json
           REPO="$REPO" node -e 'try{const l=require("/tmp/l.json");if(!Array.isArray(l)){console.log("repo list not readable");process.exit()}const me=(process.env.REPO||"").toLowerCase();console.log("repos this token can see:",l.length,"| private ones:",l.filter(x=>x.private).length,"| secret PRIVATE_REPO is one of them:",l.some(x=>x.full_name.toLowerCase()===me),"| a repo named like alimindai-pro-api is visible:",l.some(x=>/^alimindai-pro-api$/i.test(x.name)))}catch(e){console.log("repo list error")}'
+          echo "token may read the repo FILES (Contents permission), HTTP: $(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$REPO/contents/testlab")  (200 = yes, 403/404 = Contents permission missing)"
           # use the repo's CURRENT official name (a renamed repo breaks git over the old name); the name is masked in the log
           if [ "$code" = "200" ]; then n=$(node -e 'console.log(require("/tmp/r.json").full_name)'); echo "::add-mask::$n"; echo "name=$n" >> "$GITHUB_OUTPUT"; echo "secret is the official name: $([ "$(echo "$n" | tr A-Z a-z)" = "$(echo "$REPO" | tr A-Z a-z)" ] && [ "$n" = "$REPO" ] && echo yes || echo NO-renamed-or-different-case)"; fi
           true
@@ -83,6 +85,7 @@ jobs:
           LEAK_EXTRA: ${{ secrets.LEAK_EXTRA }}
           PER_RUN: ${{ inputs.per_run || vars.PER_RUN || '85' }}
           ALL: ${{ inputs.whole_bank }}
+          ONLY: ${{ inputs.only }}
           CONCURRENCY: "1"
           OUT: out
         run: node autotest/run.mjs

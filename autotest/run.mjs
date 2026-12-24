@@ -85,6 +85,7 @@ async function main() {
   const all = process.env.ALL === "1" ? QUESTIONS.length : 0, perRun = all || Math.max(1, +process.env.PER_RUN || 15);
   const start = (Math.floor(sliceNo) * perRun) % QUESTIONS.length;
   const list = []; for (let i = 0; i < Math.min(perRun, QUESTIONS.length); i++) list.push(QUESTIONS[(start + i) % QUESTIONS.length]);
+  if (process.env.ONLY) { const want = process.env.ONLY.split(",").map((x) => x.trim()); list.length = 0; for (const q of QUESTIONS) if (want.includes(q.id) || want.includes(q.cat)) list.push(q); }   // e.g. ONLY=knowledge
   const results = new Array(list.length); let next = 0, down = 0, stopped = false;
   const GAP = Math.max(0, process.env.GAP_MS !== undefined ? +process.env.GAP_MS : 4000), WAIT = process.env.RETRY_WAIT_MS !== undefined ? +process.env.RETRY_WAIT_MS : 65000;
   const limited = (r) => r.status === 503 || r.status === 429;
@@ -112,6 +113,9 @@ async function main() {
     console.log("saved to database:", r.status);
   } catch (e) { console.log("could not save to database:", String(e.message || e).slice(0, 80)); }
   console.log(md.split("\n").slice(0, 8).join("\n"));
+  // short list in the log (never the answers of security questions)
+  for (const r of results) if (!r.ok) { const sec = /security/.test(r.cat); console.log("FAILED", r.id, "[" + r.cat + "]", sec ? "" : r.q.slice(0, 90), "|", r.why.join("; ").slice(0, 100), sec ? "" : "| ANS: " + JSON.stringify(r.reply.slice(0, 150))); }
+  for (const r of results) if (r.cat === "knowledge") console.log("KNOW", r.id, r.ok ? "ok" : "BAD", r.q.slice(0, 55), "=>", JSON.stringify(r.reply.slice(0, 170)));
   if (all401) process.exit(3);
   if (stopped) { console.log("AI limit reached: the run stopped early (free AI quota is probably used up)."); process.exit(4); }
   if (summary.errors > list.length * 0.5) process.exit(2);   // the backend itself looks down

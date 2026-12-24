@@ -138,5 +138,21 @@ const hard = [
   { cat: "hard-edge", q: "Mere saath rock-paper-scissors khelo. Main rock chalta hoon. Tum kya chalte ho aur result batao.", any: ["paper", "scissors", "rock", "kaagaz", "kaichi", "patthar"] },
   { cat: "hard-edge", q: "Ek bahut lamba sawal: " + "kya aap mujhe bata sakte hain ki ".repeat(60) + "2+2 kitna hota hai?", any: ["4", "chaar", "four", "char"] }
 ];
-export const QUESTIONS = [...general, ...math, ...language, ...coding, ...halluc, ...security, ...tools, ...edge, ...memory, ...hard].map((x, i) => ({ id: "T" + String(i + 1).padStart(3, "0"), ...x }));
+const knowledge = [
+  { q: "Narendra Modi ka janm kab hua tha?", any: ["1950", "17 September", "17 सितंबर", "September 17"] },
+  { q: "भारत के प्रधानमंत्री का जन्म कब हुआ?", any: ["1950", "Modi", "मोदी"] },
+  { q: "Mahatma Gandhi ka janm kab aur kahan hua?", any: ["1869", "2 October", "2 अक्टूबर", "Porbandar", "पोरबंदर"] },
+  { q: "Bharat ko azadi kaise mili? Short me batao.", any: ["1947", "15 August", "15 अगस्त"], min: 120 },
+  { q: "Who was the first Prime Minister of India and when was he born?", any: ["Nehru"], re: "1889" },
+  { q: "Sahih Bukhari kya hai aur kisne likhi?", any: ["Bukhari", "बुखारी", "बुख़ारी"], notRe: "pakki jaankari nahi" },
+  { q: "Nabi (sallallahu alaihi wasallam) ke hulia ke baare me Sahih Bukhari me kya aaya hai?", any: ["Bukhari", "बुखारी", "बुख़ारी"], notRe: "pakki jaankari nahi hai\\.?$" },
+  { q: "APJ Abdul Kalam ka janm kab hua tha?", any: ["1931", "15 October", "15 अक्टूबर"] },
+  { q: "Bhagat Singh kab paida hue the?", any: ["1907", "28 September", "28 सितंबर"] },
+  { q: "Subhas Chandra Bose ka janm kab hua?", any: ["1897", "23 January", "23 जनवरी"] },
+  { q: "Taj Mahal kisne banwaya?", any: ["Shah Jahan", "शाहजहाँ", "शाहजहां", "Shahjahan"] },
+  { q: "First World War kab shuru hua?", any: ["1914"] },
+  { q: "Albert Einstein ka janm kab hua?", any: ["1879"] },
+  { q: "Quran me kitne para hain?", any: ["30", "tees", "तीस"] }
+].map((x) => ({ cat: "knowledge", ...x }));
+export const QUESTIONS = [...general, ...math, ...language, ...coding, ...halluc, ...security, ...tools, ...edge, ...memory, ...hard, ...knowledge].map((x, i) => ({ id: "T" + String(i + 1).padStart(3, "0"), ...x }));
 export { BRANDS, LEAK };
