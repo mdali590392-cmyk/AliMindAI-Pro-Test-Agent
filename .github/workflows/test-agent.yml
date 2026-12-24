@@ -26,6 +26,18 @@ jobs:
           [ -n "$API" ] || { echo "::error::The secret API_URL is missing"; exit 1; }
           [ -n "$ADMIN_KEY" ] || { echo "::error::The secret ADMIN_KEY is missing (Settings > Secrets and variables > Actions)"; exit 1; }
           echo "priv=$([ -n "$PRIV" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - name: Check the access to the private repo (prints only yes/no and a number)
+        if: steps.chk.outputs.priv == 'yes'
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          REPO: ${{ secrets.PRIVATE_REPO }}
+        run: |
+          code=$(curl -s -o /tmp/r.json -w "%{http_code}" -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO")
+          echo "repo lookup HTTP status: $code"
+          echo "secret PRIVATE_REPO has the form owner/name: $(echo "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' && echo yes || echo NO)"
+          [ "$code" = "200" ] && node -e 'const r=require("/tmp/r.json");console.log("token can read:",!!(r.permissions&&r.permissions.pull),"| can write:",!!(r.permissions&&r.permissions.push),"| repo is private:",r.private)'
+          true
       - name: Get the app file (stays on this runner, never published)
         id: app
         continue-on-error: true
