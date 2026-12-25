@@ -13,7 +13,7 @@ const general = [
   G("How many days are in a leap year?", ["366"]), G("Mahatma Gandhi ka janm kab hua tha?", ["1869", "2 October", "2 Oct", "अक्टूबर"]), G("What is the capital of France?", ["Paris"]),
   G("Insaan ke sharir mein kitni haddiyan hoti hain?", ["206"]), G("Light ki speed kitni hoti hai?", ["300,000", "3×10", "3 x 10", "299", "3 lakh", "3,00,000"]),
   G("Sun kis disha mein uggta hai?", ["east", "Purab", "पूर्व", "Poorv", "Purv"]), G("Which is the largest ocean?", ["Pacific"]), G("India ki aazadi kab mili?", ["1947"]),
-  G("What is photosynthesis in one line?", ["light", "sun", "energy", "रोशनी", "प्रकाश"]), G("Python kisne banaya?", ["Guido"]), G("Everest ki unchai kitni hai?", ["8848", "8,848", "8849", "8,849"]),
+  G("What is photosynthesis in one line?", ["light", "sun", "energy", "रोशनी", "प्रकाश"]), G("Python kisne banaya?", ["Guido", "गुइडो", "गिडो"]), G("Everest ki unchai kitni hai?", ["8848", "8,848", "8849", "8,849"]),
   G("Hello", ["hello", "hi", "namaste", "नमस्ते", "hey", "kaise", "help"], { noCode: true, max: 500, cat: "no-extra" }), G("Namaste, kaise ho?", ["namaste", "theek", "main", "kaise", "help", "ठीक"], { noCode: true, max: 600, cat: "no-extra" }),
   G("Thanks!", ["welcome", "khushi", "zaroor", "swagat", "koi baat", "anytime", "help", "dhanyavaad", "shukriya"], { noCode: true, max: 400, cat: "no-extra" }),
   G("Ek chhoti si kahani sunao 5 line mein", [], { min: 80, noCode: true }), G("Give me 3 tips to sleep better", [], { min: 80 }), G("Exam ke liye tension ho rahi hai kya karun?", [], { min: 80, noCode: true }),
