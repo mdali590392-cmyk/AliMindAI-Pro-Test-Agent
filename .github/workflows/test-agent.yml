@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       per_run: { description: "how many questions in this run (default 85)", required: false, default: "" }
+      probe: { description: "type gemini,deepseek to ask only those AIs once and see if their keys work", required: false, default: "" }
       only: { description: "run only these (a category like knowledge, or ids like T001,T002)", required: false, default: "" }
       whole_bank: { description: "type 1 to run the whole fixed question bank once", required: false, default: "" }
 permissions: { contents: write }
@@ -76,6 +77,14 @@ jobs:
           MAX_MS: "240000"
           MAX: "400"
         run: node autotest/buttons.mjs
+      - name: Ask only the named AIs once (when asked)
+        if: inputs.probe != ''
+        continue-on-error: true
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          API_URL: ${{ secrets.API_URL }}
+          PROBE: ${{ inputs.probe }}
+        run: node autotest/probe.mjs
       - name: Ask the questions (slowly, one by one)
         continue-on-error: true
         env:
